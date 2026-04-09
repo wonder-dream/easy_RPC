@@ -1,4 +1,5 @@
 package com.vague.rpc.demo;
 
-public class HelloService {
+public interface HelloService {
+    String hello(String name);
 }

@@ -89,15 +89,21 @@ public class ConnectionPool {
         }
 
         // 队列空了，尝试新建连接
-        if (pool.totalCount.get() < maxSize) {
-            int current =  pool.totalCount.get();
-            if (current < maxSize && pool.totalCount.compareAndSet(current, current+1)) {
-                try {
-                    return createChannel(address);
-                } catch (Exception e) {
-                    pool.totalCount.decrementAndGet();
-                    throw e;
-                }
+        int current;
+        do {
+            current = pool.totalCount.get();
+            if (current >= maxSize) {
+                // 直接去阻塞等待
+                break;
+            }
+        } while (!pool.totalCount.compareAndSet(current, current + 1));
+        // CAS 成功表示抢到了名额，新建立连接
+        if (current < maxSize) {
+            try {
+                return createChannel(address);
+            } catch (Exception e) {
+                pool.totalCount.decrementAndGet();
+                throw e;
             }
         }
         // 创建失败或连接池满，阻塞等待
